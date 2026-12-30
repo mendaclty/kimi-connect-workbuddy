@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kimi-WorkBuddy 桥接</title>
+  <link rel="stylesheet" href="/admin/style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">K</div>
+        <div>
+          <div class="brand-title">Kimi 桥接</div>
+          <div class="brand-sub">WorkBuddy 积分池 · 本地网关</div>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-page="integrate">一键接入 Kimi Code</button>
+        <button class="nav-item" data-page="wb">WorkBuddy 账号 <span id="nav-wb-badge" class="nav-badge">0</span></button>
+        <button class="nav-item" data-page="settings">路由与设置</button>
+      </nav>
+      <div class="side-foot">
+        <div class="side-status"><span class="dot green"></span><span id="side-status-text">网关运行中</span></div>
+        <div class="side-ver" id="side-version">v1.0.0</div>
+        <button id="btn-check-update" class="btn btn-sm btn-block">检查软件更新</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Page 1: One-click integration -->
+      <section id="page-integrate" class="page">
+        <div class="page-head">
+          <div>
+            <h1>接入 Kimi Code</h1>
+            <p class="muted">让 Kimi Code 通过本地网关使用你 WorkBuddy 账号的积分：按账号优先级调度、限流自动换号、会话保持、自动续期。</p>
+          </div>
+          <span class="badge blue" id="int-top-status">读取状态中…</span>
+        </div>
+
+        <div class="card">
+          <h2>一键配置</h2>
+          <div class="steps">
+            <div class="step"><b>1</b><span>软件自动生成本地 API Key，保护网关接口。</span></div>
+            <div class="step"><b>2</b><span>勾选模型后点「一键接入」，原子写入 Kimi Code 配置。</span></div>
+            <div class="step"><b>3</b><span>在 Kimi Code 选 <code>kcw/…</code>，或底部「切换供应商」→ <code>kcw</code>。</span></div>
+          </div>
+
+          <div class="grid-2 mt16">
+            <label class="field">本地服务地址（OpenAI 兼容）
+              <div class="input-group"><input id="int-proxy-url" readonly /><button class="btn" id="btn-copy-url">复制</button></div>
+            </label>
+            <label class="field">本机 API Key
+              <div class="input-group">
+                <input id="int-api-key" type="password" readonly />
+                <button class="btn" id="btn-toggle-key">显示</button>
+                <button class="btn" id="btn-copy-key">复制</button>
+                <button class="btn" id="btn-rotate-key" title="生成新 Key 并同步更新已写入的客户端配置">换 Key</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="mt16">
+            <div class="row-between">
+              <span class="field-label">选择接入模型 <span class="muted small" style="font-weight:400">（默认只列 WorkBuddy 里的 4 个 Kimi 模型）</span> <span id="int-selected-count" class="badge blue">已选 0 个</span></span>
+              <div class="inline-actions">
+                <label class="check"><input type="checkbox" id="int-show-variants" /> 显示 WorkBuddy 其他模型</label>
+                <button class="btn btn-sm" id="btn-int-select-all">全选</button>
+                <button class="btn btn-sm" id="btn-int-refresh-models">刷新 WorkBuddy 模型目录</button>
+              </div>
+            </div>
+            <div id="int-model-list" class="chip-grid mt8"></div>
+          </div>
+
+          <div class="grid-2 mt16 align-end">
+            <label class="field">默认使用的模型（写入 default_model 时生效）
+              <select id="int-default-model"></select>
+            </label>
+            <label class="field">显示名后缀（便于和官方模型区分）
+              <input id="int-name-suffix" value=" (KCW)" />
+            </label>
+          </div>
+
+          <div class="row wrap gap20 mt12">
+            <label class="check"><input type="checkbox" id="int-set-default" checked /> 同时设为 Kimi Code 默认模型（当前默认不是 kcw 时不会勾选）</label>
+            <label class="check"><input type="checkbox" id="int-verify-doctor" checked /> 写入后运行 kimi doctor 校验（失败自动回滚）</label>
+          </div>
+
+          <div class="row wrap gap10 mt20">
+            <button id="btn-kcw-install" class="btn btn-primary btn-lg">一键接入 Kimi Code 本体</button>
+            <button id="btn-kcw-test" class="btn btn-lg">发送测试请求（消耗少量 WorkBuddy 积分）</button>
+            <button id="btn-kcw-remove" class="btn btn-lg">取消接入 / 还原</button>
+          </div>
+
+          <div id="int-status-box" class="info-box mt16"></div>
+          <div id="int-test-result" class="info-box mt12 hidden"></div>
+        </div>
+
+        <div class="card soft-blue">
+          <h2>内置防风控与稳定性保护（默认开启）</h2>
+          <div class="guard-grid">
+            <div><b>风控不连坐</b><span>WorkBuddy 风控拒绝时只休息当前账号，不把同一请求扩散给池里其他账号。</span></div>
+            <div><b>并发闸 + 本地排队</b><span>每账号默认最多 2 个并发请求，超出排队等待，不瞬间打满多个账号。</span></div>
+            <div><b>指数退避与换号上限</b><span>连续限流/过载冷却递增；单请求最多换 3 个号，冷却期不敲上游。</span></div>
+            <div><b>WorkBuddy 协议适配</b><span>官方客户端请求头、会话身份三件套、system 头补齐、reasoning_content 镜像与 SSE 聚合。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 2: WorkBuddy accounts (pool) -->
+      <section id="page-wb" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>WorkBuddy 账号</h1>
+            <p class="muted">反代按优先级从高到低消耗这些已登录的 WorkBuddy 账号积分；支持登录、排序、签到、积分查询与自动签到。</p>
+          </div>
+          <div class="head-badges">
+            <span id="wb-pool-summary" class="badge blue">读取中…</span>
+            <span id="wb-top-account" class="badge green"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between wrap gap10">
+            <div class="inline-actions wrap">
+              <select id="wb-login-region" style="width:auto">
+                <option value="cn">国内版 (codebuddy.cn)</option>
+                <option value="global">国际版 (workbuddy.ai)</option>
+              </select>
+              <button id="btn-wb-login" class="btn btn-primary">跳转网站登录 WorkBuddy</button>
+              <button id="btn-wb-import-vault" class="btn">导入插件已有账号</button>
+            </div>
+            <div class="inline-actions wrap">
+              <button id="btn-wb-checkin-all" class="btn btn-primary">一键签到（全部参与账号）</button>
+              <label class="check"><input id="wb-batch-benefits" type="checkbox" /> 顺便领活动福利</label>
+              <button id="btn-wb-refresh-all" class="btn">刷新积分与状态</button>
+            </div>
+          </div>
+          <div id="wb-login-box" class="info-box mt12 hidden"></div>
+          <div id="wb-batch-box" class="muted small mt8"></div>
+          <div class="row-between wrap gap10 mt12 soft-row">
+            <span class="muted small">优先级数值越大越优先；同一会话账号健康时保持，失败/限流/积分不足自动切换到下一个可用账号。单个账号的备注名、优先级改完点卡片上的「保存」。</span>
+            <div class="inline-actions wrap">
+              <label class="check"><input id="wb-auto-enabled" type="checkbox" /> 每日自动签到</label>
+              <input id="wb-auto-time" value="09:10" style="width:68px" />
+              <button id="btn-wb-save-auto" class="btn btn-sm">保存</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2 style="margin:0">账号池与优先级</h2>
+            <span class="muted small">新会话从列表最上方可用账号开始消耗积分</span>
+          </div>
+          <div id="wb-accounts-list" class="stack mt12"></div>
+        </div>
+      </section>
+
+      <!-- Page 3: Routing & settings -->
+      <section id="page-settings" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>路由与设置</h1>
+            <p class="muted">调度粘性、并发上限、冷却退避与模型映射均保存后立即生效。</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>WorkBuddy 账号池策略</h2>
+          <div class="grid-3">
+            <label class="field">会话粘性模式
+              <select id="cfg-affinity">
+                <option value="session">Session 粘性（同对话保持当前账号）</option>
+                <option value="order">严格优先级（新用户轮次优先最高优先级）</option>
+                <option value="turn">仅本轮工具循环锁定</option>
+              </select>
+            </label>
+            <label class="field">每账号最大并发（建议 1–3）
+              <input id="cfg-concurrency" type="number" min="1" max="20" />
+            </label>
+            <label class="field">单请求最多换号数
+              <input id="cfg-max-failover" type="number" min="1" max="50" />
+            </label>
+            <label class="field">默认限流冷却（秒）
+              <input id="cfg-cooldown" type="number" />
+            </label>
+            <label class="field">积分耗尽冷却（秒）
+              <input id="cfg-quota-cooldown" type="number" />
+            </label>
+            <label class="field">登录失效冷却（秒）
+              <input id="cfg-auth-cooldown" type="number" />
+            </label>
+            <label class="field">风控拒绝冷却（分钟）
+              <input id="cfg-risk-cooldown" type="number" />
+            </label>
+            <label class="field">粘性会话有效时长（分钟）
+              <input id="cfg-ttl-min" type="number" min="1" />
+            </label>
+          </div>
+          <div class="row wrap gap20 mt12">
+            <label class="check"><input type="checkbox" id="cfg-stickiness" /> 启用会话粘性</label>
+            <label class="check"><input type="checkbox" id="cfg-model-cooldown" /> 按模型隔离 429 冷却（不影响该账号其他模型）</label>
+          </div>
+          <label class="field mt12">模型名映射 JSON（请求模型名 → WorkBuddy 模型名）
+            <textarea id="cfg-model-map" rows="3"></textarea>
+          </label>
+          <div class="inline-actions mt8">
+            <button id="btn-save-config" class="btn btn-primary">保存策略配置</button>
+            <button id="btn-reset-config" class="btn">填入推荐默认值</button>
+            <span class="muted small">推荐值：Session 粘性、每账号并发 2、最多换 3 个号、限流 60s / 积分 5 分钟 / 风控 2 小时</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>软件与数据</h2>
+          <div class="kv-list">
+            <div><span class="muted">运行模式</span><b id="rt-mode">—</b></div>
+            <div><span class="muted">数据目录</span><code id="rt-data-dir">—</code></div>
+          </div>
+          <div class="inline-actions mt12">
+            <button id="btn-open-data-dir" class="btn">打开数据目录</button>
+            <button id="btn-page-check-update" class="btn">检查软件更新</button>
+          </div>
+          <p id="update-status-text" class="muted small mt8">安装版支持从发布仓库的 latest.yml 自动更新；数据保存在 %APPDATA% 下，升级不会丢账号。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/admin/app.js"></script>
+</body>
+</html>

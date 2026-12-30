@@ -1,0 +1,47 @@
+{
+  "name": "kimi-connect-workbuddy",
+  "version": "1.0.0",
+  "description": "Open-source desktop gateway: connect Kimi Code to a multi-account WorkBuddy credit pool with priority routing, failover, concurrency guards and WorkBuddy check-in/credits.",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-force-exit test/*.test.js",
+    "desktop": "electron .",
+    "build:icons": "node scripts/make-icons.mjs",
+    "dist": "node scripts/build-release.mjs",
+    "wb:checkin": "node scripts/wb-checkin.js",
+    "status": "node scripts/status.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Menadacity",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mendaclty/kimi-connect-workbuddy.git"
+  },
+  "homepage": "https://github.com/mendaclty/kimi-connect-workbuddy#readme",
+  "bugs": {
+    "url": "https://github.com/mendaclty/kimi-connect-workbuddy/issues"
+  },
+  "keywords": [
+    "kimi-code",
+    "workbuddy",
+    "openai-compatible",
+    "reverse-proxy",
+    "electron",
+    "desktop-app",
+    "multi-account",
+    "account-pool"
+  ]
+}

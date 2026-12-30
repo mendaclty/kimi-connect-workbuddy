@@ -1,0 +1,69 @@
+name: Release
+
+# Mirrors magpie's release separation: source repo tags trigger a clean build;
+# release assets (installers, latest.yml update feed, checksums) can be published
+# to a dedicated -releases repository when RELEASES_REPO / RELEASES_REPO_TOKEN
+# are configured, or to this repo's own Releases page otherwise.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v1.0.1)'
+        required: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --registry=https://registry.npmmirror.com
+
+      - name: Build installer + portable exe
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+          # Optional Authenticode signing (same env names as electron-builder):
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          KC_UPDATE_URL: https://github.com/${{ secrets.RELEASES_REPO != '' && secrets.RELEASES_REPO || github.repository }}/releases/latest/download
+        run: node scripts/build-release.mjs
+
+      - name: Publish to dedicated releases repo (if configured)
+        if: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          TAG: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = $TAG.TrimStart('v')
+          gh release view "$TAG" -R "$RELEASES_REPO" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$TAG" -R "$RELEASES_REPO" --title "v$ver" --notes "Kimi Connect WorkBuddy v$ver" --draft
+          }
+          gh release upload "$TAG" -R "$RELEASES_REPO" --clobber dist/*.exe dist/*.yml dist/*.txt dist/*.json
+          gh release edit "$TAG" -R "$RELEASES_REPO" --draft=false --latest
+
+      - name: Publish to this repo's Releases (fallback)
+        if: ${{ secrets.RELEASES_REPO_TOKEN == '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          files: |
+            dist/*.exe
+            dist/*.yml
+            dist/*.txt
+            dist/*.json

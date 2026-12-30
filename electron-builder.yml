@@ -1,0 +1,47 @@
+appId: com.kcw.bridge
+productName: Kimi-WorkBuddy 桥接
+copyright: Copyright © 2026 kimi-connect-workbuddy contributors (MIT)
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - electron/**/*
+  - package.json
+  - public/**/*
+  - src/**/*
+  - build/icon.png
+
+asarUnpack:
+  - public/**/*
+  - src/**/*
+  - build/**/*
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Kimi-WorkBuddy 桥接
+  uninstallDisplayName: Kimi-WorkBuddy 桥接
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: kimi-connect-workbuddy-setup-${version}.exe
+
+portable:
+  artifactName: kimi-connect-workbuddy-portable-${version}.exe
+
+publish:
+  provider: generic
+  url: https://github.com/mendaclty/kimi-connect-workbuddy/releases/latest/download

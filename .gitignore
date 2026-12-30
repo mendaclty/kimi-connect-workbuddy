@@ -1,0 +1,25 @@
+# Dependencies & build output
+node_modules/
+dist/
+out/
+
+# Local runtime data — contains OAuth tokens and API keys; NEVER commit.
+data/
+*.log
+*.pid
+
+# Local secrets / overrides
+.env
+.env.*
+!.env.example
+adapter.local.json
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Reference / scratch files
+_magpie_ref/
+scan_*.cjs
