@@ -21,6 +21,10 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      HAS_RELEASES_REPO: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,14 +42,13 @@ jobs:
           # Optional Authenticode signing (same env names as electron-builder):
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          KC_UPDATE_URL: https://github.com/${{ secrets.RELEASES_REPO != '' && secrets.RELEASES_REPO || github.repository }}/releases/latest/download
+          KC_UPDATE_URL: https://github.com/mendaclty/kimi-connect-workbuddy/releases/latest/download
         run: node scripts/build-release.mjs
 
       - name: Publish to dedicated releases repo (if configured)
-        if: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+        if: env.HAS_RELEASES_REPO == 'true'
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
-          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
           TAG: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
@@ -58,7 +61,7 @@ jobs:
           gh release edit "$TAG" -R "$RELEASES_REPO" --draft=false --latest
 
       - name: Publish to this repo's Releases (fallback)
-        if: ${{ secrets.RELEASES_REPO_TOKEN == '' }}
+        if: env.HAS_RELEASES_REPO != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
